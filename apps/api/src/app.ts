@@ -11,7 +11,8 @@ import { actorOf, requireActor, signSession } from './auth';
 export function createApp(runtime: Runtime, ready: () => Promise<boolean>) {
   const app = express();
   app.disable('x-powered-by');
-  app.use(cors({ origin: env.WEB_ORIGIN, allowedHeaders: ['authorization', 'content-type', 'x-correlation-id'] }));
+  const allowedOrigins = env.WEB_ORIGIN.split(',').map((origin) => origin.trim()).filter(Boolean);
+  app.use(cors({ origin: allowedOrigins, allowedHeaders: ['authorization', 'content-type', 'x-correlation-id'] }));
   app.use(express.json({ limit: '1mb' }));
   app.use((req, res, next) => {
     const correlationId = req.header('x-correlation-id') ?? randomUUID();

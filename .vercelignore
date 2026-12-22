@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+node_modules
+**/node_modules
+.pnpm-store
+dist
+**/dist
+test-results
+playwright-report
+.cursor
+.claude

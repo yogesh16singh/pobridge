@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.base.json",
-  "include": ["apps", "packages", "tests", "vitest.unit.config.ts", "eslint.config.js"],
+  "include": ["apps", "packages", "tests", "deploy", "vitest.unit.config.ts", "eslint.config.js"],
   "exclude": ["**/dist", "**/node_modules", "apps/web"]
 }

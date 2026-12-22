@@ -13,6 +13,7 @@ COPY apps ./apps
 COPY packages ./packages
 COPY tests ./tests
 COPY docs ./docs
+COPY deploy ./deploy
 
 RUN pnpm install --frozen-lockfile=false
 RUN pnpm --filter @pobridge/database exec prisma generate

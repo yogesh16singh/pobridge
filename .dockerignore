@@ -10,3 +10,7 @@ coverage
 *.log
 .cursor
 .claude
+.env
+.env.*
+!.env.example
+.vercel

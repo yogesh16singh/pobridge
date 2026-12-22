@@ -2,6 +2,8 @@ import { useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
 const TOKEN_KEY = 'pobridge.token';
+// Empty in local development, where Vite proxies /api. Set at build time when the API is on another origin.
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 
 export type SessionUser = {
   id: string;
@@ -65,7 +67,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (token) headers.set('authorization', `Bearer ${token}`);
   let response: Response;
   try {
-    response = await fetch(path, { ...init, headers });
+    response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
   } catch {
     throw new ApiError('POBridge API is unavailable', 0);
   }

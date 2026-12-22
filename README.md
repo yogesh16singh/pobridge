@@ -4,6 +4,8 @@ POBridge discovers purchase orders from a simulated Blinkit procurement feed, va
 
 This repository is a portfolio submission for a Forward Deployed Engineer exercise. The Blinkit HTTP surface is a simulator written for this project. It is not an official Blinkit API, and Amazon customer orders are not treated as procurement purchase orders.
 
+**Hosted demo:** <https://pobridge.vercel.app>. Sign in as `operator@northstar.demo` or `approver@northstar.demo` with password `demo-pass`, then open **Demo Lab**. The back end runs on Render's free plan and sleeps after 15 minutes without traffic, so the first request after a pause can take about a minute.
+
 ## Business problem
 
 A direct-to-consumer brand sells on Blinkit and Amazon India. Each morning someone copies about 40 Blinkit purchase orders into the OMS and still misses about two orders a week. POBridge replaces that copy step with a recoverable pipeline:
@@ -193,6 +195,25 @@ Run on 2026-12-21 against PostgreSQL, Redis, the simulator, and the BullMQ worke
 The same table is written to `tests/evaluations/reports/latest.md`.
 <!-- /EVAL_RESULTS -->
 
+## Hosted deployment
+
+| Part | Host | Configuration |
+| --- | --- | --- |
+| Dashboard | Vercel, <https://pobridge.vercel.app> | Static Vite build. `VITE_API_BASE_URL` is set at build time to the API URL. `apps/web/vercel.json` routes every path to the single-page app. |
+| API, worker, simulator | Render web service `pobridge-api-yogesh` | `render.yaml` blueprint. Migrations and the idempotent seed run on each start. |
+| PostgreSQL and Redis | Render free PostgreSQL and Key Value | Created by the same blueprint. Redis uses `noeviction`, which BullMQ requires. |
+
+Render's free web service has no background workers and 512 MB of memory, so the hosted demo runs the simulator, API, and worker in one Node process through `deploy/all-in-one.ts`. They use about 230 MB together. Locally and in Docker Compose they remain three independent processes.
+
+To redeploy the dashboard after a change:
+
+```bash
+VITE_API_BASE_URL=https://pobridge-api-yogesh.onrender.com pnpm --filter @pobridge/web build
+cp apps/web/vercel.json apps/web/dist/ && cd apps/web/dist && npx vercel deploy --prod
+```
+
+The dashboard is deployed as prebuilt static files because Vercel treats the repository's `Dockerfile` as a container service. Render redeploys the back end automatically when `main` changes. The LLM key is entered as the `OPENAI_API_KEY` secret in the Render dashboard and is never committed.
+
 ## Assumptions and limitations
 
 - Supported currency is INR. Line totals must equal quantity times unit price. Header totals must equal subtotal plus tax.
@@ -202,6 +223,7 @@ The same table is written to `tests/evaluations/reports/latest.md`.
 - The exception investigator is a deterministic mock unless `AI_PROVIDER=openai` and `OPENAI_API_KEY` are set. It cannot create orders, approve itself, change prices, or cancel purchase orders. Marketplace text is treated as untrusted.
 - Demo authentication is email and password. There is no enterprise SSO.
 - Host processes and Docker containers share the demo database and reach the simulator through different host names. Requests to a stored simulator address on `localhost`, `127.0.0.1`, or `simulator` use `BLINKIT_BASE_URL` and `OMS_BASE_URL` from the process that sends the request.
+- The hosted demo uses Render's free PostgreSQL, which Render deletes 30 days after creation unless the database is upgraded.
 - Prometheus counters are kept in each process. Scrape the API on port 4000 and the worker on port 4002 to see the work performed by each process.
 - Fault injection and Demo Lab routes are refused outside the demo environment.
 - Official marketplace rate limits, payload shapes, and error codes are not claimed. Where production behavior is unknown, the simulator documents the behavior it actually implements.

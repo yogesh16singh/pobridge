@@ -1,0 +1,72 @@
+# Render blueprint for the hosted POBridge demo.
+# Free web services have no background workers and 512 MB of memory, so this service runs the
+# simulator, API, and worker in one Node process (deploy/all-in-one.ts). Free services sleep after
+# 15 minutes without traffic; the first request afterwards takes about a minute.
+services:
+  - type: web
+    name: pobridge-api-yogesh
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerCommand: >-
+      sh -c "pnpm --filter @pobridge/database migrate &&
+      pnpm --filter @pobridge/database seed &&
+      exec node --import tsx deploy/all-in-one.ts"
+    healthCheckPath: /health/live
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: pobridge-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: pobridge-redis
+          property: connectionString
+      - key: NODE_ENV
+        value: production
+      - key: WEB_ORIGIN
+        value: https://pobridge.vercel.app
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DEMO_ADMIN_TOKEN
+        generateValue: true
+      - key: DEMO_MODE
+        value: "true"
+      - key: DEMO_FAULTS_ENABLED
+        value: "true"
+      - key: HTTP_TIMEOUT_MS
+        value: "1500"
+      - key: FAULT_DELAY_MS
+        value: "4000"
+      - key: DISCOVERY_SKEW_MS
+        value: "30000"
+      - key: DISCOVERY_INTERVAL_MS
+        value: "60000"
+      - key: LOG_LEVEL
+        value: info
+      - key: AI_PROVIDER
+        value: openai
+      - key: OPENAI_BASE_URL
+        value: https://api.xpiki.com/v1
+      - key: OPENAI_MODEL
+        value: claude-sonnet-4-6
+      # Entered in the Render dashboard when the blueprint is created. Never committed.
+      - key: OPENAI_API_KEY
+        sync: false
+
+  - type: keyvalue
+    name: pobridge-redis
+    plan: free
+    region: singapore
+    # BullMQ needs keys to stay in Redis rather than be evicted under memory pressure.
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
+
+databases:
+  - name: pobridge-db
+    plan: free
+    region: singapore
+    databaseName: pobridge
+    user: pobridge
