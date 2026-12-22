@@ -1,0 +1,777 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["multiSchema"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["app", "simulator"]
+}
+
+// Monetary amounts in every model are integer paise. Do not store rupees as floats.
+
+enum MembershipRole {
+  OPERATOR
+  APPROVER
+  ADMIN
+
+  @@schema("app")
+}
+
+enum IntegrationKind {
+  MARKETPLACE
+  OMS
+
+  @@schema("app")
+}
+
+enum IntegrationProvider {
+  BLINKIT
+  AMAZON
+  MOCK_OMS
+
+  @@schema("app")
+}
+
+enum IntegrationMode {
+  SHADOW
+  ACTIVE
+  PAUSED
+
+  @@schema("app")
+}
+
+enum IntegrationHealth {
+  UNKNOWN
+  HEALTHY
+  DEGRADED
+  UNAVAILABLE
+
+  @@schema("app")
+}
+
+enum PoStatus {
+  DISCOVERED
+  VALIDATING
+  NEEDS_APPROVAL
+  READY_TO_SYNC
+  SYNCING
+  SYNCED
+  RECONCILED
+  RETRY_PENDING
+  UNKNOWN_OUTCOME
+  MANUAL_REVIEW
+  CANCELLED
+  REJECTED
+  SUPERSEDED
+
+  @@schema("app")
+}
+
+enum MarketplacePoStatus {
+  OPEN
+  CONFIRMED
+  AMENDED
+  CANCELLED
+  CLOSED
+
+  @@schema("app")
+}
+
+enum MappingStatus {
+  APPROVED
+  PENDING
+  AMBIGUOUS
+  REJECTED
+
+  @@schema("app")
+}
+
+enum ExceptionType {
+  UNKNOWN_SKU
+  AMBIGUOUS_MAPPING
+  MISSING_WAREHOUSE_MAPPING
+  INVALID_QUANTITY
+  MONETARY_MISMATCH
+  UNSUPPORTED_CURRENCY
+  INVALID_DELIVERY_DATE
+  UNSUPPORTED_MARKETPLACE_STATUS
+  CONFLICTING_REVISION
+  DUPLICATE_REFERENCE
+  UNSUPPORTED_CHANGE
+  APPROVAL_REQUIRED
+  APPROVAL_INVALIDATED
+  UNKNOWN_OUTCOME
+  SYNC_FAILED
+  AUTH_EXPIRED
+  RATE_LIMITED
+  INVALID_RESPONSE
+  PAYLOAD_MISMATCH
+
+  @@schema("app")
+}
+
+enum ExceptionSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+
+  @@schema("app")
+}
+
+enum ExceptionStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+
+  @@schema("app")
+}
+
+enum ApprovalOperation {
+  CREATE_ORDER
+  AMEND_ORDER
+  CANCEL_ORDER
+  MAP_SKU
+
+  @@schema("app")
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  INVALIDATED
+
+  @@schema("app")
+}
+
+enum AttemptOperation {
+  CREATE
+  AMEND
+  CANCEL
+  LOOKUP
+
+  @@schema("app")
+}
+
+enum AttemptStatus {
+  PENDING
+  IN_FLIGHT
+  SUCCEEDED
+  FAILED
+  UNKNOWN_OUTCOME
+
+  @@schema("app")
+}
+
+enum SyncTrigger {
+  MANUAL
+  SCHEDULED
+
+  @@schema("app")
+}
+
+enum SyncRunStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+  INCOMPLETE
+
+  @@schema("app")
+}
+
+enum ReconciliationStatus {
+  RUNNING
+  COMPLETE
+  INCOMPLETE
+  FAILED
+
+  @@schema("app")
+}
+
+enum IssueType {
+  MISSING_OMS_ORDER
+  DUPLICATE_OMS_ORDER
+  QUANTITY_MISMATCH
+  SKU_MISMATCH
+  WAREHOUSE_MISMATCH
+  PRICE_MISMATCH
+  STALE_REVISION
+  CANCELLED_STILL_ACTIVE
+  UNEXPECTED_OMS_ORDER
+
+  @@schema("app")
+}
+
+enum IssueStatus {
+  OPEN
+  REPAIRED
+  DISMISSED
+
+  @@schema("app")
+}
+
+enum OutboxStatus {
+  PENDING
+  PUBLISHED
+  PROCESSED
+  FAILED
+
+  @@schema("app")
+}
+
+enum ActorType {
+  SYSTEM
+  USER
+
+  @@schema("app")
+}
+
+model Brand {
+  id                               String   @id @default(uuid())
+  name                             String
+  slug                             String   @unique
+  approvalThresholdPaise           Int
+  requireApprovalForAmendment      Boolean  @default(true)
+  requireApprovalForCancellation   Boolean  @default(true)
+  autoSyncEnabled                  Boolean  @default(true)
+  createdAt                        DateTime @default(now())
+  updatedAt                        DateTime @updatedAt
+
+  memberships       BrandMembership[]
+  integrations      Integration[]
+  purchaseOrders    PurchaseOrder[]
+  skuMappings       SkuMapping[]
+  warehouseMappings WarehouseMapping[]
+  exceptions        Exception[]
+  approvals         Approval[]
+  auditEvents       AuditEvent[]
+  reconciliationRuns ReconciliationRun[]
+
+  @@schema("app")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime @default(now())
+
+  memberships   BrandMembership[]
+  approvals     Approval[]       @relation("ApprovalDecider")
+
+  @@schema("app")
+}
+
+model BrandMembership {
+  id        String         @id @default(uuid())
+  brandId   String
+  userId    String
+  role      MembershipRole
+  createdAt DateTime       @default(now())
+
+  brand Brand @relation(fields: [brandId], references: [id])
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@unique([brandId, userId])
+  @@index([userId])
+  @@schema("app")
+}
+
+model Integration {
+  id                String             @id @default(uuid())
+  brandId           String
+  kind              IntegrationKind
+  provider          IntegrationProvider
+  name              String
+  mode              IntegrationMode    @default(ACTIVE)
+  baseUrl           String
+  credentialToken   String
+  health            IntegrationHealth  @default(UNKNOWN)
+  lastHealthAt      DateTime?
+  lastSuccessAt     DateTime?
+  lastError         String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  brand            Brand             @relation(fields: [brandId], references: [id])
+  purchaseOrders   PurchaseOrder[]
+  checkpoints      SyncCheckpoint?
+  syncRuns         SyncRun[]
+  omsLinks         OmsOrderLink[]
+  reconciliationRuns ReconciliationRun[]
+
+  @@unique([brandId, provider, kind])
+  @@index([brandId, kind])
+  @@schema("app")
+}
+
+model PurchaseOrder {
+  id                    String               @id @default(uuid())
+  brandId               String
+  integrationId         String
+  externalPoId          String
+  externalReference     String
+  status                PoStatus             @default(DISCOVERED)
+  marketplaceStatus     MarketplacePoStatus
+  currency              String
+  latestSourceRevision  Int
+  currentRevisionId     String?              @unique
+  subtotalPaise         Int
+  taxPaise              Int
+  grandTotalPaise       Int
+  warehouseExternalId   String
+  orderDate             DateTime
+  deliveryDate          DateTime?
+  holdReason            String?
+  hasPendingRevision    Boolean              @default(false)
+  validatedRevisionId   String?
+  discoveredAt          DateTime             @default(now())
+  syncedAt              DateTime?
+  reconciledAt          DateTime?
+  lockToken             String?
+  lockedAt              DateTime?
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+
+  brand           Brand                  @relation(fields: [brandId], references: [id])
+  integration     Integration            @relation(fields: [integrationId], references: [id])
+  currentRevision PurchaseOrderRevision? @relation("CurrentRevision", fields: [currentRevisionId], references: [id])
+  revisions       PurchaseOrderRevision[] @relation("PoRevisions")
+  omsLink         OmsOrderLink?
+  attempts        ProcessingAttempt[]
+  exceptions      Exception[]
+  approvals       Approval[]
+  issues          ReconciliationIssue[]
+
+  @@unique([integrationId, externalPoId])
+  @@unique([brandId, externalReference])
+  @@index([brandId, status])
+  @@index([brandId, updatedAt])
+  @@index([integrationId, updatedAt])
+  @@schema("app")
+}
+
+model PurchaseOrderRevision {
+  id                 String               @id @default(uuid())
+  purchaseOrderId    String
+  sourceRevision     Int
+  payloadHash        String
+  rawPayload         Json
+  normalizedPayload  Json
+  marketplaceStatus  MarketplacePoStatus
+  subtotalPaise      Int
+  taxPaise           Int
+  grandTotalPaise    Int
+  receivedAt         DateTime             @default(now())
+  supersededAt       DateTime?
+
+  purchaseOrder PurchaseOrder       @relation("PoRevisions", fields: [purchaseOrderId], references: [id])
+  currentFor    PurchaseOrder?      @relation("CurrentRevision")
+  items         PurchaseOrderItem[]
+  attempts      ProcessingAttempt[]
+  approvals     Approval[]
+
+  @@unique([purchaseOrderId, sourceRevision])
+  @@index([purchaseOrderId, receivedAt])
+  @@schema("app")
+}
+
+model PurchaseOrderItem {
+  id              String @id @default(uuid())
+  revisionId      String
+  lineNumber      Int
+  marketplaceSku  String
+  name            String
+  quantity        Int
+  unitPricePaise  Int
+  lineTotalPaise  Int
+
+  revision PurchaseOrderRevision @relation(fields: [revisionId], references: [id])
+
+  @@unique([revisionId, lineNumber])
+  @@index([marketplaceSku])
+  @@schema("app")
+}
+
+model SkuMapping {
+  id             String        @id @default(uuid())
+  brandId        String
+  marketplaceSku String
+  omsProductId   String
+  omsSku         String
+  productName    String
+  status         MappingStatus @default(APPROVED)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  brand Brand @relation(fields: [brandId], references: [id])
+
+  @@unique([brandId, marketplaceSku])
+  @@index([brandId, omsSku])
+  @@schema("app")
+}
+
+model WarehouseMapping {
+  id                      String   @id @default(uuid())
+  brandId                 String
+  marketplaceWarehouseId  String
+  omsWarehouseId          String
+  warehouseName           String
+  createdAt               DateTime @default(now())
+
+  brand Brand @relation(fields: [brandId], references: [id])
+
+  @@unique([brandId, marketplaceWarehouseId])
+  @@schema("app")
+}
+
+model OmsOrderLink {
+  id                 String   @id @default(uuid())
+  brandId            String
+  purchaseOrderId    String   @unique
+  integrationId      String
+  omsOrderId         String
+  externalReference  String
+  lastSourceRevision Int
+  omsStatus          String
+  linkedAt           DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id])
+  integration   Integration   @relation(fields: [integrationId], references: [id])
+
+  @@unique([integrationId, omsOrderId])
+  @@unique([brandId, externalReference])
+  @@schema("app")
+}
+
+model SyncRun {
+  id               String        @id @default(uuid())
+  brandId          String
+  integrationId    String
+  trigger          SyncTrigger
+  status           SyncRunStatus @default(RUNNING)
+  startedAt        DateTime      @default(now())
+  finishedAt       DateTime?
+  watermarkBefore  DateTime?
+  watermarkAfter   DateTime?
+  pagesRead        Int           @default(0)
+  posSeen          Int           @default(0)
+  posIngested      Int           @default(0)
+  duplicates       Int           @default(0)
+  conflicts        Int           @default(0)
+  staleIgnored     Int           @default(0)
+  error            String?
+  correlationId    String
+
+  integration Integration @relation(fields: [integrationId], references: [id])
+
+  @@index([integrationId, startedAt])
+  @@index([brandId, startedAt])
+  @@schema("app")
+}
+
+model SyncCheckpoint {
+  id                  String   @id @default(uuid())
+  integrationId       String   @unique
+  watermark           DateTime
+  lastSuccessfulRunId String?
+  updatedAt           DateTime @updatedAt
+
+  integration Integration @relation(fields: [integrationId], references: [id])
+
+  @@schema("app")
+}
+
+model ProcessingAttempt {
+  id               String           @id @default(uuid())
+  brandId          String
+  purchaseOrderId  String
+  revisionId       String
+  operation        AttemptOperation
+  idempotencyKey   String
+  attemptNumber    Int
+  status           AttemptStatus
+  requestPayload   Json
+  responsePayload  Json?
+  error            String?
+  correlationId    String
+  startedAt        DateTime         @default(now())
+  finishedAt       DateTime?
+
+  purchaseOrder PurchaseOrder         @relation(fields: [purchaseOrderId], references: [id])
+  revision      PurchaseOrderRevision @relation(fields: [revisionId], references: [id])
+
+  @@unique([idempotencyKey, attemptNumber])
+  @@index([purchaseOrderId, startedAt])
+  @@index([status, startedAt])
+  @@schema("app")
+}
+
+model Exception {
+  id             String            @id @default(uuid())
+  brandId        String
+  purchaseOrderId String?
+  revisionId     String?
+  type           ExceptionType
+  severity       ExceptionSeverity
+  status         ExceptionStatus   @default(OPEN)
+  message        String
+  expected       Json?
+  actual         Json?
+  operatorNotes  String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  resolvedAt     DateTime?
+
+  brand         Brand          @relation(fields: [brandId], references: [id])
+  purchaseOrder PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id])
+
+  @@index([brandId, status, createdAt])
+  @@index([purchaseOrderId])
+  @@schema("app")
+}
+
+model Approval {
+  id               String            @id @default(uuid())
+  brandId          String
+  purchaseOrderId  String
+  revisionId       String
+  sourceRevision   Int
+  operation        ApprovalOperation
+  payloadHash      String
+  status           ApprovalStatus    @default(PENDING)
+  reason           String
+  requestedAt      DateTime          @default(now())
+  decidedAt        DateTime?
+  decidedById      String?
+
+  brand         Brand                 @relation(fields: [brandId], references: [id])
+  purchaseOrder PurchaseOrder         @relation(fields: [purchaseOrderId], references: [id])
+  revision      PurchaseOrderRevision @relation(fields: [revisionId], references: [id])
+  decidedBy     User?                 @relation("ApprovalDecider", fields: [decidedById], references: [id])
+
+  @@index([brandId, status])
+  @@index([purchaseOrderId, status])
+  @@schema("app")
+}
+
+model ReconciliationRun {
+  id               String               @id @default(uuid())
+  brandId          String
+  integrationId    String
+  status           ReconciliationStatus @default(RUNNING)
+  startedAt        DateTime             @default(now())
+  finishedAt       DateTime?
+  posScanned       Int                  @default(0)
+  omsScanned       Int                  @default(0)
+  issueCount       Int                  @default(0)
+  repairsEnqueued  Int                  @default(0)
+  error            String?
+  correlationId    String
+
+  brand       Brand                 @relation(fields: [brandId], references: [id])
+  integration Integration           @relation(fields: [integrationId], references: [id])
+  issues      ReconciliationIssue[]
+
+  @@index([brandId, startedAt])
+  @@schema("app")
+}
+
+model ReconciliationIssue {
+  id                    String     @id @default(uuid())
+  runId                 String
+  brandId               String
+  purchaseOrderId       String?
+  type                  IssueType
+  severity              ExceptionSeverity
+  expected              Json
+  actual                Json
+  suggestedResolution   String
+  status                IssueStatus @default(OPEN)
+  evidence              Json
+  createdAt             DateTime   @default(now())
+
+  run           ReconciliationRun @relation(fields: [runId], references: [id])
+  purchaseOrder PurchaseOrder?    @relation(fields: [purchaseOrderId], references: [id])
+
+  @@index([runId])
+  @@index([brandId, status])
+  @@schema("app")
+}
+
+model AuditEvent {
+  id            String    @id @default(uuid())
+  brandId       String
+  actorType     ActorType
+  actorId       String?
+  action        String
+  entityType    String
+  entityId      String
+  correlationId String
+  metadata      Json
+  createdAt     DateTime  @default(now())
+
+  brand Brand @relation(fields: [brandId], references: [id])
+
+  @@index([brandId, createdAt])
+  @@index([entityType, entityId])
+  @@index([correlationId])
+  @@schema("app")
+}
+
+model OutboxEvent {
+  id            String       @id @default(uuid())
+  brandId       String
+  type          String
+  payload       Json
+  status        OutboxStatus @default(PENDING)
+  attempts      Int          @default(0)
+  availableAt   DateTime     @default(now())
+  publishedAt   DateTime?
+  processedAt   DateTime?
+  lastError     String?
+  correlationId String
+  createdAt     DateTime     @default(now())
+
+  @@index([status, availableAt])
+  @@index([brandId, createdAt])
+  @@schema("app")
+}
+
+model ManualRecovery {
+  id               String    @id @default(uuid())
+  brandId          String?
+  purchaseOrderId  String?
+  queueName        String
+  jobId            String?
+  payload          Json
+  error            String
+  resolvedAt       DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([brandId, createdAt])
+  @@index([purchaseOrderId])
+  @@schema("app")
+}
+
+model SimPurchaseOrder {
+  id                   String   @id @default(uuid())
+  externalId           String   @unique
+  sourceRevision       Int
+  status               String
+  currency             String
+  warehouseExternalId  String
+  orderDate            DateTime
+  deliveryDate         DateTime?
+  subtotalPaise        Int
+  taxPaise             Int
+  grandTotalPaise      Int
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime
+
+  items SimPurchaseOrderItem[]
+
+  @@index([updatedAt, id])
+  @@schema("simulator")
+}
+
+model SimPurchaseOrderItem {
+  id             String @id @default(uuid())
+  purchaseOrderId String
+  lineNumber     Int
+  sku            String
+  name           String
+  quantity       Int
+  unitPricePaise Int
+  lineTotalPaise Int
+
+  purchaseOrder SimPurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+
+  @@unique([purchaseOrderId, lineNumber])
+  @@schema("simulator")
+}
+
+model SimProduct {
+  id             String @id @default(uuid())
+  omsProductId   String @unique
+  sku            String @unique
+  name           String
+  unitPricePaise Int
+
+  @@schema("simulator")
+}
+
+model SimWarehouse {
+  id             String @id @default(uuid())
+  omsWarehouseId String @unique
+  name           String
+
+  @@schema("simulator")
+}
+
+model SimOrder {
+  id                String   @id @default(uuid())
+  omsOrderId        String   @unique
+  externalReference String   @unique
+  status            String
+  warehouseId       String
+  currency          String
+  subtotalPaise     Int
+  taxPaise          Int
+  grandTotalPaise   Int
+  sourceRevision    Int
+  payload           Json
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime
+
+  items SimOrderItem[]
+
+  @@index([updatedAt, id])
+  @@schema("simulator")
+}
+
+model SimOrderItem {
+  id             String @id @default(uuid())
+  orderId        String
+  lineNumber     Int
+  sku            String
+  name           String
+  quantity       Int
+  unitPricePaise Int
+  lineTotalPaise Int
+
+  order SimOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, lineNumber])
+  @@schema("simulator")
+}
+
+model SimIdempotencyKey {
+  id           String   @id @default(uuid())
+  key          String   @unique
+  requestHash  String
+  responseCode Int
+  responseBody Json
+  orderId      String?
+  createdAt    DateTime @default(now())
+
+  @@schema("simulator")
+}
+
+model SimFault {
+  id                 String   @id @default(uuid())
+  target             String
+  operation          String
+  fault              String
+  remaining          Int
+  retryAfterSeconds  Int      @default(2)
+  createdAt          DateTime @default(now())
+
+  @@index([target, operation, remaining])
+  @@schema("simulator")
+}

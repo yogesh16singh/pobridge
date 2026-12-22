@@ -1,0 +1,23 @@
+{
+  "name": "@pobridge/simulator",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@pobridge/config": "workspace:*",
+    "@pobridge/contracts": "workspace:*",
+    "@pobridge/database": "workspace:*",
+    "@pobridge/observability": "workspace:*",
+    "express": "^5.1.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.3"
+  }
+}

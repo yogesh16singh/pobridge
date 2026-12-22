@@ -1,0 +1,12 @@
+node_modules
+**/node_modules
+dist
+**/dist
+.git
+tests/evaluations/reports
+playwright-report
+test-results
+coverage
+*.log
+.cursor
+.claude

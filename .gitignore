@@ -1,0 +1,15 @@
+node_modules
+dist
+.pnpm-store
+coverage
+playwright-report
+test-results
+.env
+*.log
+.DS_Store
+tests/evaluations/reports/*
+!tests/evaluations/reports/latest.md
+!tests/evaluations/reports/latest.json
+apps/web/dist
+.prisma
+packages/database/src/generated

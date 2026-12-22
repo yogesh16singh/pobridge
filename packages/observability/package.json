@@ -1,0 +1,17 @@
+{
+  "name": "@pobridge/observability",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@pobridge/config": "workspace:*",
+    "pino": "^9.7.0",
+    "prom-client": "^15.1.3"
+  }
+}

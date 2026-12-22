@@ -1,0 +1,149 @@
+{
+  "generatedAt": "2026-12-21T07:25:20.138Z",
+  "finishedAt": "2026-12-21T07:25:52.220Z",
+  "passed": 20,
+  "failed": 0,
+  "durationMs": 27321,
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "Importing 40 valid POs",
+      "status": "pass",
+      "durationMs": 3148,
+      "error": null
+    },
+    {
+      "id": "02",
+      "name": "Duplicate marketplace deliveries",
+      "status": "pass",
+      "durationMs": 816,
+      "error": null
+    },
+    {
+      "id": "03",
+      "name": "Concurrent workers",
+      "status": "pass",
+      "durationMs": 780,
+      "error": null
+    },
+    {
+      "id": "04",
+      "name": "Two missing OMS orders",
+      "status": "pass",
+      "durationMs": 3924,
+      "error": null
+    },
+    {
+      "id": "05",
+      "name": "Unknown SKU",
+      "status": "pass",
+      "durationMs": 571,
+      "error": null
+    },
+    {
+      "id": "06",
+      "name": "Invalid quantity",
+      "status": "pass",
+      "durationMs": 518,
+      "error": null
+    },
+    {
+      "id": "07",
+      "name": "Rate limiting",
+      "status": "pass",
+      "durationMs": 1662,
+      "error": null
+    },
+    {
+      "id": "08",
+      "name": "Temporary API failure",
+      "status": "pass",
+      "durationMs": 1820,
+      "error": null
+    },
+    {
+      "id": "09",
+      "name": "Timeout after remote commit",
+      "status": "pass",
+      "durationMs": 2098,
+      "error": null
+    },
+    {
+      "id": "10",
+      "name": "Worker restart after remote commit",
+      "status": "pass",
+      "durationMs": 1839,
+      "error": null
+    },
+    {
+      "id": "11",
+      "name": "Redis interruption and outbox recovery",
+      "status": "pass",
+      "durationMs": 873,
+      "error": null
+    },
+    {
+      "id": "12",
+      "name": "Amended PO",
+      "status": "pass",
+      "durationMs": 1327,
+      "error": null
+    },
+    {
+      "id": "13",
+      "name": "Cancelled PO",
+      "status": "pass",
+      "durationMs": 1644,
+      "error": null
+    },
+    {
+      "id": "14",
+      "name": "Quantity and price discrepancies",
+      "status": "pass",
+      "durationMs": 644,
+      "error": null
+    },
+    {
+      "id": "15",
+      "name": "Partial pagination failure",
+      "status": "pass",
+      "durationMs": 2022,
+      "error": null
+    },
+    {
+      "id": "16",
+      "name": "Expired integration authentication",
+      "status": "pass",
+      "durationMs": 215,
+      "error": null
+    },
+    {
+      "id": "17",
+      "name": "Stale revisions",
+      "status": "pass",
+      "durationMs": 905,
+      "error": null
+    },
+    {
+      "id": "18",
+      "name": "Outdated approvals",
+      "status": "pass",
+      "durationMs": 1342,
+      "error": null
+    },
+    {
+      "id": "19",
+      "name": "Cross-brand access attempts",
+      "status": "pass",
+      "durationMs": 282,
+      "error": null
+    },
+    {
+      "id": "20",
+      "name": "Incomplete reconciliation scans",
+      "status": "pass",
+      "durationMs": 891,
+      "error": null
+    }
+  ]
+}

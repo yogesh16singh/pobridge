@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: pobridge
+          POSTGRES_PASSWORD: pobridge
+          POSTGRES_DB: pobridge
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U pobridge -d pobridge"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6381:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://pobridge:pobridge@localhost:5434/pobridge?schema=public
+      REDIS_URL: redis://localhost:6381
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile=false
+      - name: Environment
+        run: cp .env.example .env
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Lint
+        run: pnpm lint
+      - name: Unit tests
+        run: pnpm test
+      - name: Build
+        run: pnpm build
+      - name: Integration tests
+        run: pnpm test:integration
+      - name: Evaluations
+        run: pnpm eval
+      - name: Install browser
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Start application
+        run: |
+          pnpm --filter @pobridge/simulator dev > /tmp/simulator.log 2>&1 &
+          pnpm --filter @pobridge/api dev > /tmp/api.log 2>&1 &
+          pnpm --filter @pobridge/worker dev > /tmp/worker.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:4010/blinkit/health && curl -sf http://127.0.0.1:4000/health/live && exit 0
+            sleep 2
+          done
+          echo "services did not start"
+          cat /tmp/simulator.log /tmp/api.log /tmp/worker.log
+          exit 1
+      - name: End-to-end
+        run: pnpm test:e2e

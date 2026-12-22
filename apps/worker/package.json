@@ -1,0 +1,26 @@
+{
+  "name": "@pobridge/worker",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@pobridge/config": "workspace:*",
+    "@pobridge/contracts": "workspace:*",
+    "@pobridge/core": "workspace:*",
+    "@pobridge/database": "workspace:*",
+    "@pobridge/integrations": "workspace:*",
+    "@pobridge/observability": "workspace:*",
+    "@pobridge/queue": "workspace:*",
+    "bullmq": "^5.58.5",
+    "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.3"
+  }
+}
