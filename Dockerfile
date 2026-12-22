@@ -20,3 +20,5 @@ RUN pnpm --filter @pobridge/database exec prisma generate
 RUN pnpm --filter @pobridge/web build
 
 ENV NODE_ENV=production
+
+CMD ["sh", "deploy/render-start.sh"]

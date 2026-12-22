@@ -9,10 +9,7 @@ services:
     plan: free
     region: singapore
     dockerfilePath: ./Dockerfile
-    dockerCommand: >-
-      sh -c "pnpm --filter @pobridge/database migrate &&
-      pnpm --filter @pobridge/database seed &&
-      exec node --import tsx deploy/all-in-one.ts"
+    # The image's default command, deploy/render-start.sh, migrates, seeds, and starts the app.
     healthCheckPath: /health/live
     envVars:
       - key: DATABASE_URL
